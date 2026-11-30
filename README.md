@@ -3,7 +3,7 @@
 <p align="center">
   <b>Google Antigravity 保签名 CDP 汉化插件</b><br>
   主界面 · 侧栏 · 设置面板 · 权限弹窗 · Tooltip · SSH 对话框 · 插件商店 · 中英一键切换 · 自定义词条 / 规则<br>
-  <i>不碰 <code>app.asar</code> · 不改 <code>Info.plist</code> · 不重签 · 不装守护进程 —— 全走 CDP 渲染进程注入，退出即失效。</i><br><br>
+  <i>不碰 <code>app.asar</code> · 不改 <code>Info.plist</code> · 不重签 · 不做持久化改动 —— 全走 CDP 渲染进程注入，刷新页面即回英文。</i><br><br>
 
   <img src="https://img.shields.io/badge/release-v0.1.0-4183c4" alt="release">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
@@ -28,6 +28,20 @@
 **代价就是这些边界**：要连原生菜单一起翻，必须改程序包，那就必然破签名。这个插件选了另一边。
 
 > 原生菜单已实测排除三条免破签通道（v2.36.0 / Electron 44）：CDP browser target 无 Runtime 域；`--inspect` 启动参数被忽略；`NODE_OPTIONS --require` 在主进程 GUI 模式下不生效（fuse `EnableNodeOptionsEnvironmentVariable` 虽显示 Enabled）。仓库保留 `src/menu-patch.js` 与 `src/menu-hook.cjs`，若上游版本放开可即刻启用。
+
+## 快速开始
+
+```bash
+git clone https://github.com/huangziyuan-general/antigravity-zh-bridge.git
+cd antigravity-zh-bridge
+
+# macOS / Linux
+bash start.sh
+
+# Windows：双击 start.bat
+```
+
+菜单里选 [1] 启动汉化客户端，选 [2] 挂守护（防刷新丢汉化）。就这两步。
 
 ## 用法
 
@@ -103,7 +117,7 @@ node cli.js detach
 - 英文原文是客户端界面的功能性短文本，中文译文为本项目独立编写，因此无需第三方版权声明
 - 另有原创动态规则：时长、步骤、文件数、会话数、失败动作等
 - 校验词典：`node scripts/build-dictionary.js`；完整检查：`node scripts/final-check.js`
-- 当前 **5,262 条**（具体构成以 `node scripts/final-check.js` 输出为准），覆盖主界面标签、按钮、提示、SSH 对话框、插件商店描述、免责声明和常见长句；插件卡片动作模板（`Install X` / `Details for X` / `Add X` / `More actions for X` / `See more in X` / `See N more`）由运行时动态规则处理，专有名词保留原文；新文案按需增补即可（往 `dict/zh-CN.json` 加键值，无需改代码）
+- 当前 **5,262 条**（具体构成以 `node scripts/final-check.js` 输出为准），覆盖主界面标签、按钮、提示、SSH 对话框、插件商店描述、免责声明、内置技能描述和常见长句；插件卡片动作模板（`Install X` / `Details for X` / `Add X` / `More actions for X` / `See more in X` / `See N more`）、搜索无结果模板（`No plugins found for X` / `Search for X in the Marketplace`）、带用户名的个性化欢迎语（`Hey <name>, what should we build today?`）由运行时动态规则处理，专有名词保留原文；新文案按需增补即可（往 `dict/zh-CN.json` 加键值，无需改代码）
 - 排查漏翻：客户端开着时运行 `node scripts/dump-english.js`，会把当前所有页面里未被词典覆盖的英文文本节点（含 plugin:// 插件 iframe）完整采集到 `scripts/untranslated-snapshot.json`，拿原文增补词典即可
 - 动态规则另覆盖带变量的选择器 `aria-label`（如 `Select model, current: <模型名>` → `选择模型，当前：<模型名>`）和欢迎语模板，这些是抓真实页面后补的
 
@@ -162,7 +176,7 @@ npm run test:e2e -- --port 9333
 
 25 项单元测试覆盖词典规模与许可、注入脚本自包含性、精确词条、动态规则、选择器/欢迎语模板、真实 DOM 的 null 属性回归、代码区隔离、多文本节点整句合并、自动化空状态整句、免责声明整句、SSH 提示与对话框描述整句、插件卡片动作模板、用户覆盖词条合并与校验、中英切换还原、重注入指纹守卫、用户声明式规则、进程 etime 解析。
 
-`test/e2e-real.js` 连到真实渲染进程，在真实 DOM 上回归两个已修复的 bug：
+`test/e2e-real.js` 连到真实渲染进程，共 **9 项检查**：回归两个已修复的 bug，外加欢迎语整句、多文本节点合并、自动化空状态整句、保护属性等附加断言：
 
 1. `getAttribute()` 对缺失属性返回 `null` 被旧代码当成非空值，所有节点误判为 protected，stats 全 0、界面完全不汉化。用例断言无属性的 `<button>Settings</button>` 必须变成「设置」。
 2. attach 关闭 CDP 后，`Target.setAutoAttach` 推送的事件仍在异步注入，刷出 7 条「CDP 连接已关闭」。用例真实跑一次 `cli.js attach`，断言退出码为 0 且输出无竞态报错。
@@ -171,11 +185,11 @@ npm run test:e2e -- --port 9333
 
 已在真实客户端 v2.36.0 上完成端到端验证：主界面 aria-label 与文本节点均正确汉化（`Sidebar`→侧栏、`Settings`→设置、`Select model, current: ...`→选择模型，当前：...、欢迎语模板等），未触碰 `app.asar` 与代码签名。
 
-> 注意：必须在**干净终端**里启动客户端并开启 CDP（本会话环境带 `ELECTRON_RUN_AS_NODE=1`，从这类环境启动会让 Electron 把 `--remote-debugging-port` 当非法参数）。启动命令：
+> 注意：如果不用本插件的 `launch`，而是手动从终端启动客户端开 CDP，必须在**干净终端**里进行（某些环境带 `ELECTRON_RUN_AS_NODE=1`，从这类环境启动会让 Electron 把 `--remote-debugging-port` 当非法参数）。启动命令：
 > ```bash
 > env -u ELECTRON_RUN_AS_NODE open -a Antigravity --args --remote-debugging-port=9333
 > ```
-> 之后在任意终端执行 `node cli.js attach` 即可注入。
+> 之后在任意终端执行 `node cli.js attach` 即可注入。用本插件自带的 `launch` / `watch` 则无需关心此问题——启动时会自动清理这类环境变量。
 
 ## 许可证
 
