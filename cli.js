@@ -114,8 +114,10 @@ async function waitForAppPage(port, timeoutMs = 45000) {
 }
 
 /**
- * 等待页面 target 真正渲染完成：readyState=complete 且 body 有实质内容。
- * 只看 target 存在会注进引导期文档，随后被应用自身的整页加载冲掉。
+ * 等待页面 target 真正渲染完成：文档脱离 loading 且 body 有内容。
+ * 不能用字符数阈值判断：欢迎页只有约 100 字符，阈值过高会让每次 launch
+ * 白白耗满超时窗口。注入本身幂等（词典指纹守卫），注入略早无害——
+ * addScriptToEvaluateOnNewDocument 保证后续整页加载自动重放。
  */
 async function appPageRendered(target, timeoutMs = 8000) {
   const started = Date.now();
@@ -128,13 +130,13 @@ async function appPageRendered(target, timeoutMs = 8000) {
         returnByValue: true
       });
       const state = JSON.parse(result.value);
-      if (state.ready === 'complete' && state.len > 300) return true;
+      if (state.ready !== 'loading' && state.len >= 20) return true;
     } catch {
       // target 可能在导航中，连接失败继续等。
     } finally {
       if (client) client.close();
     }
-    await delay(400);
+    await delay(200);
   }
   return false;
 }
@@ -157,26 +159,30 @@ async function evalOnTarget(target, expression) {
  * 注入并确认运行时真的存活。应用冷启动可能自做整页加载把注入冲掉，
  * 因此注入后持续校验主页面 hasRuntime，被冲掉就重注（最多 attempts 次）。
  */
-async function injectAndVerify(port, script, { attempts = 3, settleMs = 6000 } = {}) {
+async function injectAndVerify(port, script, { attempts = 3, settleMs = 4000 } = {}) {
   for (let i = 1; i <= attempts; i++) {
     const { client, handle } = await attachOnce(port, script, { trustProcess: true });
     closeInjection(client, handle);
+    // 注入是同步 evaluate，runtime 在返回时就已存在：先立即校验，通过即走，
+    // 不必先睡一拍。之后的轮询也用短间隔，缩短 launch 尾部等待。
     const started = Date.now();
     let confirmed = false;
-    while (Date.now() - started < settleMs) {
-      await delay(1200);
+    for (;;) {
       const targets = await getTargets(port);
       const appPages = targets.filter(t => t.type === 'page' && /^https?:\/\/127\.0\.0\.1:\d+/.test(t.url || ''));
-      if (appPages.length === 0) continue;
-      const states = [];
-      for (const p of appPages) {
-        states.push(await evalOnTarget(p, 'JSON.stringify({rt: !!window.__AGY_ZH_BRIDGE__})'));
+      if (appPages.length > 0) {
+        const states = [];
+        for (const p of appPages) {
+          states.push(await evalOnTarget(p, 'JSON.stringify({rt: !!window.__AGY_ZH_BRIDGE__})'));
+        }
+        // 所有业务页面都有运行时才算稳；target 正在导航时 evalOnTarget 返回 null，视为未稳继续等。
+        if (states.length > 0 && states.every(s => s && s.rt)) {
+          confirmed = true;
+          break;
+        }
       }
-      // 所有业务页面都有运行时才算稳；target 正在导航时 evalOnTarget 返回 null，视为未稳继续等。
-      if (states.length > 0 && states.every(s => s && s.rt)) {
-        confirmed = true;
-        break;
-      }
+      if (Date.now() - started >= settleMs) break;
+      await delay(400);
     }
     if (confirmed) return true;
     console.log(`[提示] 注入后运行时被应用自身加载冲掉（第 ${i}/${attempts} 次），自动重注...`);
@@ -189,7 +195,13 @@ function quitAntigravity() {
     try {
       execFileSync('/usr/bin/osascript', ['-e', 'quit app "Antigravity"'], { stdio: 'ignore' });
     } catch {
-      // 应用本来没运行时忽略。
+      // Apple Events 权限缺失（-10004）等场景：降级为 SIGTERM 优雅终止，
+      // Electron 会走正常关闭流程，与点关闭按钮等价，非强杀。
+      try {
+        execFileSync('/usr/bin/pkill', ['-TERM', '-x', 'Antigravity'], { stdio: 'ignore' });
+      } catch {
+        // 进程不存在时忽略。
+      }
     }
   } else if (process.platform === 'win32') {
     // 只发优雅关闭（等价于点窗口关闭按钮），不用 /F 强杀，避免丢未保存内容。
