@@ -1,0 +1,31 @@
+{
+  "name": "antigravity-zh-bridge",
+  "version": "0.1.0",
+  "description": "Signature-safe runtime Chinese localization for Google Antigravity via CDP injection",
+  "main": "cli.js",
+  "bin": {
+    "agy-zh": "cli.js"
+  },
+  "license": "MIT",
+  "author": "huangziyuan-general",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "launch": "node cli.js launch",
+    "attach": "node cli.js attach",
+    "status": "node cli.js status",
+    "detach": "node cli.js detach",
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node test/e2e-real.js",
+    "build:dict": "node scripts/build-dictionary.js"
+  },
+  "keywords": [
+    "antigravity",
+    "i18n",
+    "zh-CN",
+    "cdp",
+    "localization"
+  ],
+  "private": false
+}

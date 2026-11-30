@@ -1,0 +1,6 @@
+{
+  "__comment": "把此文件复制为同目录的 rules.json 后生效。每条规则：source 为正则，target 为替换模板（$1/$2 为捕获组），flags 可选（i/u/m/s）。按数组顺序匹配，命中即整体替换并停止；规则优先于内置动态规则。",
+  "rules": [
+    { "source": "^Compacting\\s*·\\s*(.+)$", "target": "正在压缩上下文 · $1", "flags": "u" }
+  ]
+}

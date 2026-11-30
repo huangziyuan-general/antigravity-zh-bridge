@@ -1,0 +1,5 @@
+{
+  "__comment": "把此文件复制为同目录的 user-override.json 后即可生效；key 为界面英文原文，value 为自定义中文。watch/守护模式下保存后，下一次注入即使用新词条。",
+  "Settings": "设置",
+  "Accept": "接受"
+}

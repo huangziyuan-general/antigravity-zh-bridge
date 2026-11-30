@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDE / editor
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+
+# Runtime output / temp files
+dist/
+*.tmp
+
+# 本地用户自定义词条与规则（提交 .example 模板，本地实例不入库）
+dict/user-override.json
+dict/rules.json
+
+# 漏翻提取缓存（由 scripts/dump-english.js 生成）
+scripts/english-keys.json
+scripts/untranslated-snapshot.json
